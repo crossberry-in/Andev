@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -58,7 +59,8 @@ class MainActivity : Activity() {
         address = EditText(this).apply {
             hint = "Search or enter URL"
             textSize = 15f
-            singleLine = true
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             imeOptions = EditorInfo.IME_ACTION_GO
             setPadding(dp(12), 0, dp(8), 0)
             background = rounded(Color.WHITE, 18)
