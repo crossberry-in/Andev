@@ -3,6 +3,15 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// CI can override these: gradle assembleRelease -PversionName=1.2.3 -PversionCode=42
+val appVersionName = (findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "0.1.0"
+val appVersionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
+
+// Release signing comes from environment variables (set from GitHub secrets in CI).
+// When they are absent, the release APK is signed with the debug key so it still installs.
+val releaseKeystorePath: String? = System.getenv("ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+val hasReleaseKeystore = releaseKeystorePath != null && file(releaseKeystorePath).exists()
+
 android {
     namespace = "in.crossberry.andev"
     compileSdk = 35
@@ -11,8 +20,24 @@ android {
         applicationId = "in.crossberry.andev"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
+    }
+
+    buildFeatures {
+        // AGP 8+ no longer generates BuildConfig by default; the app uses BuildConfig.DEBUG.
+        buildConfig = true
+    }
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -23,6 +48,11 @@ android {
         release {
             isMinifyEnabled = false
             isDebuggable = false
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
