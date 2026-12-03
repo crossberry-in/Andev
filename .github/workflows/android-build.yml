@@ -74,11 +74,21 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: >
-          gradle --no-daemon --stacktrace
-          assembleDebug assembleRelease
-          -PversionName=${{ steps.version.outputs.name }}
-          -PversionCode=${{ steps.version.outputs.code }}
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace \
+            assembleDebug assembleRelease \
+            -PversionName=${{ steps.version.outputs.name }} \
+            -PversionCode=${{ steps.version.outputs.code }} 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      # Surface compiler/Gradle errors as annotations so they show on the run summary.
+      - name: Report build errors
+        if: failure()
+        run: |
+          grep -E '^e: |^\* What went wrong|^> |error:|AAPT: error' -A2 "$RUNNER_TEMP/gradle.log" \
+            | grep -v '^--$' | head -40 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
 
       - name: Collect APKs
         run: |
