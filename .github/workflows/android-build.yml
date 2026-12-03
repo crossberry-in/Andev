@@ -85,10 +85,15 @@ jobs:
       - name: Report build errors
         if: failure()
         run: |
-          grep -E '^e: |^\* What went wrong|^> |error:|AAPT: error' -A2 "$RUNNER_TEMP/gradle.log" \
-            | grep -v '^--$' | head -40 | while IFS= read -r line; do
-              echo "::error::${line}"
-            done
+          LOG="$RUNNER_TEMP/gradle.log"
+          [[ -f "$LOG" ]] || exit 0
+          {
+            grep -E '^e: |AAPT: error|error: ' "$LOG" || true
+            # The "What went wrong" block Gradle prints before failing.
+            awk '/^\* What went wrong:/{f=1;next} /^\* (Try|Exception is):/{f=0} f && NF' "$LOG"
+          } | head -40 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
 
       - name: Collect APKs
         run: |
